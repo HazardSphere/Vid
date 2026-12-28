@@ -1,0 +1,43 @@
+name: Build Geode Mod (GD 2.2074)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Android64
+            target: Android64
+            os: ubuntu-latest
+          - name: Android32
+            target: Android32
+            os: ubuntu-latest
+          - name: Windows
+            target: Win64
+            os: windows-latest
+          - name: macOS
+            target: MacOS
+            os: macos-latest
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: geode-sdk/build-geode-mod@main
+        with:
+          target: ${{ matrix.target }}
+          sdk: v4.2.0
+          cli: latest
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FrameDash-${{ matrix.target }}
+          path: build/*.geode
