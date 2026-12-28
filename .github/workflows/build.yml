@@ -3,41 +3,39 @@ name: Build Geode Mod (GD 2.2074)
 on:
   push:
     branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      target:
+        description: "Platform to build"
+        required: true
+        type: choice
+        default: Android64
+        options:
+          - Android64
+          - Android32
+          - Win64
+          - MacOS
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Android64
-            target: Android64
-            os: ubuntu-latest
-          - name: Android32
-            target: Android32
-            os: ubuntu-latest
-          - name: Windows
-            target: Win64
-            os: windows-latest
-          - name: macOS
-            target: MacOS
-            os: macos-latest
+    name: ${{ inputs.target || 'Android64' }}
+    runs-on: ${{ inputs.target == 'Win64' && 'windows-latest' || inputs.target == 'MacOS' && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 20
 
-    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: geode-sdk/build-geode-mod@main
         with:
-          target: ${{ matrix.target }}
+          target: ${{ inputs.target || 'Android64' }}
           sdk: v4.2.0
           cli: latest
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FrameDash-${{ matrix.target }}
+          name: FrameDash-${{ inputs.target || 'Android64' }}
           path: build/*.geode
