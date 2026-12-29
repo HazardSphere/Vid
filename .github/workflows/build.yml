@@ -29,11 +29,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Locate mod files
+        shell: bash
+        run: |
+          if [ ! -f CMakeLists.txt ] || [ ! -f mod.json ]; then
+            FOUND=$(find . -maxdepth 4 -name "CMakeLists.txt" -not -path './.git/*' -print -quit)
+            if [ -z "$FOUND" ]; then
+              echo "::error::CMakeLists.txt not found anywhere in this repo. Upload the unzipped mod files (mod.json, CMakeLists.txt, src/) to your repo."
+              find . -maxdepth 3 -not -path './.git*'
+              exit 1
+            fi
+            SUBDIR=$(dirname "$FOUND")
+            echo "Found mod in $SUBDIR — copying to workspace root for build"
+            cp -rf "$SUBDIR/CMakeLists.txt" "$SUBDIR/mod.json" .
+            if [ -d "$SUBDIR/src" ]; then
+              cp -rf "$SUBDIR/src" .
+            fi
+            if [ -f "$SUBDIR/about.md" ]; then cp -rf "$SUBDIR/about.md" .; fi
+            if [ -f "$SUBDIR/support.md" ]; then cp -rf "$SUBDIR/support.md" .; fi
+          fi
+
       - uses: geode-sdk/build-geode-mod@main
         with:
           target: ${{ inputs.target || 'Android64' }}
-          sdk: v4.2.0
-          cli: latest
+          sdk: given
 
       - uses: actions/upload-artifact@v4
         with:
