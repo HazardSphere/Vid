@@ -72,11 +72,20 @@ jobs:
                   fp.write_text(txt)
           EOF
 
+      - name: Install Android NDK r26d & Ninja
+        if: ${{ inputs.target == 'Android64' || inputs.target == 'Android32' || !inputs.target }}
+        shell: bash
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+          if [ ! -f /usr/local/lib/android/sdk/ndk/26.3.11579264/build/cmake/android.toolchain.cmake ]; then
+            (set +o pipefail; yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "ndk;26.3.11579264" >/dev/null)
+          fi
+
       - uses: geode-sdk/build-geode-mod@main
         with:
           target: ${{ inputs.target || 'Android64' }}
           sdk: given
-          android-ndk-version: 'r26d'
+          android-ndk-version: '26.3.11579264'
 
       - uses: actions/upload-artifact@v4
         with:
