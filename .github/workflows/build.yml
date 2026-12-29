@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Locate or unzip mod files
+      - name: Locate, unzip, and patch mod files
         shell: bash
         run: |
           if [ ! -f CMakeLists.txt ] || [ ! -f mod.json ]; then
@@ -49,24 +49,34 @@ jobs:
               rm -rf _unpacked
             fi
           fi
-          if [ ! -f CMakeLists.txt ] || [ ! -f mod.json ]; then
-            FOUND=$(find . -maxdepth 4 -name "CMakeLists.txt" -not -path './.git/*' -print -quit)
-            if [ -z "$FOUND" ]; then
-              echo "::error::CMakeLists.txt not found anywhere in this repo."
-              find . -maxdepth 3 -not -path './.git*'
-              exit 1
-            fi
-            SUBDIR=$(dirname "$FOUND")
-            cp -rf "$SUBDIR/CMakeLists.txt" "$SUBDIR/mod.json" .
-            if [ -d "$SUBDIR/src" ]; then cp -rf "$SUBDIR/src" .; fi
-            if [ -f "$SUBDIR/about.md" ]; then cp -rf "$SUBDIR/about.md" .; fi
-            if [ -f "$SUBDIR/support.md" ]; then cp -rf "$SUBDIR/support.md" .; fi
-          fi
+          python3 - <<'EOF'
+          import json, pathlib
+          p = pathlib.Path('mod.json')
+          if p.exists():
+              d = json.loads(p.read_text())
+              if isinstance(d.get('dependencies'), list):
+                  d['dependencies'] = {'geode.node-ids': '>=v1.19.0'}
+              d['tags'] = ['editor', 'enhancement', 'offline']
+              p.write_text(json.dumps(d, indent=2))
+          for f, incs in [
+              ('src/LevelBuilder.cpp', ['<array>']),
+              ('src/RenderJob.cpp', ['<algorithm>']),
+              ('src/ImportPopup.cpp', ['<algorithm>', '<cmath>']),
+          ]:
+              fp = pathlib.Path(f)
+              if fp.exists():
+                  txt = fp.read_text()
+                  for inc in incs:
+                      if f'#include {inc}' not in txt:
+                          txt = f'#include {inc}\n' + txt
+                  fp.write_text(txt)
+          EOF
 
       - uses: geode-sdk/build-geode-mod@main
         with:
           target: ${{ inputs.target || 'Android64' }}
           sdk: given
+          android-ndk-version: 'r26d'
 
       - uses: actions/upload-artifact@v4
         with:
