@@ -29,22 +29,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Locate mod files
+      - name: Locate or unzip mod files
         shell: bash
         run: |
           if [ ! -f CMakeLists.txt ] || [ ! -f mod.json ]; then
+            ZIPFILE=$(find . -maxdepth 2 -name "*.zip" -not -path './.git/*' -print -quit)
+            if [ -n "$ZIPFILE" ]; then
+              echo "Unzipping $ZIPFILE ..."
+              mkdir -p _unpacked
+              unzip -o -q "$ZIPFILE" -d _unpacked
+              FOUND=$(find _unpacked -maxdepth 4 -name "CMakeLists.txt" -print -quit)
+              if [ -n "$FOUND" ]; then
+                SUBDIR=$(dirname "$FOUND")
+                cp -rf "$SUBDIR/CMakeLists.txt" "$SUBDIR/mod.json" .
+                if [ -d "$SUBDIR/src" ]; then cp -rf "$SUBDIR/src" .; fi
+                if [ -f "$SUBDIR/about.md" ]; then cp -rf "$SUBDIR/about.md" .; fi
+                if [ -f "$SUBDIR/support.md" ]; then cp -rf "$SUBDIR/support.md" .; fi
+              fi
+              rm -rf _unpacked
+            fi
+          fi
+          if [ ! -f CMakeLists.txt ] || [ ! -f mod.json ]; then
             FOUND=$(find . -maxdepth 4 -name "CMakeLists.txt" -not -path './.git/*' -print -quit)
             if [ -z "$FOUND" ]; then
-              echo "::error::CMakeLists.txt not found anywhere in this repo. Upload the unzipped mod files (mod.json, CMakeLists.txt, src/) to your repo."
+              echo "::error::CMakeLists.txt not found anywhere in this repo."
               find . -maxdepth 3 -not -path './.git*'
               exit 1
             fi
             SUBDIR=$(dirname "$FOUND")
-            echo "Found mod in $SUBDIR — copying to workspace root for build"
             cp -rf "$SUBDIR/CMakeLists.txt" "$SUBDIR/mod.json" .
-            if [ -d "$SUBDIR/src" ]; then
-              cp -rf "$SUBDIR/src" .
-            fi
+            if [ -d "$SUBDIR/src" ]; then cp -rf "$SUBDIR/src" .; fi
             if [ -f "$SUBDIR/about.md" ]; then cp -rf "$SUBDIR/about.md" .; fi
             if [ -f "$SUBDIR/support.md" ]; then cp -rf "$SUBDIR/support.md" .; fi
           fi
